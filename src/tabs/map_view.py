@@ -46,6 +46,11 @@ def render():
             help="Scores are based on keyword matching in the application summary. "
                  "5 = Hot (core AD keywords), 1 = Low (no match). See Help for full details.",
         )
+    postcode_filter = st.text_input(
+        "Filter by postcode / address",
+        placeholder="e.g. SW1, OX4, Manchester…",
+        key="map_postcode_filter",
+    )
 
     rows = fetch_results(start_date, end_date, statuses=selected_statuses or None, geocoded_only=True)
     if not rows:
@@ -59,6 +64,13 @@ def render():
     if df.empty:
         st.info(f"No results at minimum score {SCORE_LABELS[min_score]}.")
         return
+
+    if postcode_filter:
+        mask = df["address"].str.contains(postcode_filter, case=False, na=False)
+        df = df[mask]
+        if df.empty:
+            st.info(f"No results matching '{postcode_filter}'. Try a shorter prefix, e.g. 'OX4' or 'SW1'.")
+            return
 
     df["colour"] = df["score"].map(SCORE_COLOURS)
     df["validated_date"] = df["validated_date"].astype(str)
@@ -103,6 +115,6 @@ def render():
     )
     st.markdown(f'<div style="margin-top:0.5rem">{dots}</div>', unsafe_allow_html=True)
 
-    with st.expander("Show data table"):
+    with st.expander("Show data table", expanded=bool(postcode_filter)):
         cols = ["status", "score", "validated_date", "address", "summary", "reference_no", "full_link"]
         results_table(df[[c for c in cols if c in df.columns]], "map_results.csv")
